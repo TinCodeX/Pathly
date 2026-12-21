@@ -1,0 +1,12 @@
+﻿{
+  "name": "@pathly/worker",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo worker dev",
+    "build": "echo worker build",
+    "lint": "echo lint ok",
+    "typecheck": "tsc --noEmit",
+    "test": "echo test ok"
+  }
+}

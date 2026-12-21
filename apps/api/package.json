@@ -1,0 +1,12 @@
+﻿{
+  "name": "@pathly/api",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "lint": "echo lint ok",
+    "typecheck": "tsc --noEmit",
+    "test": "echo test ok"
+  }
+}
