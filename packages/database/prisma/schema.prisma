@@ -1,0 +1,740 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_DELETION
+  DELETED
+}
+
+enum Role {
+  STUDENT
+  CONTENT_ADMIN
+  MODERATOR
+  SYSTEM_ADMIN
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum AcademicLevel {
+  HIGH_SCHOOL
+  UNDERGRADUATE
+  GRADUATE
+  SELF_LEARNER
+  PROFESSIONAL
+}
+
+enum CatalogStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum DemandLevel {
+  LOW
+  MEDIUM
+  HIGH
+  VERY_HIGH
+}
+
+enum SkillImportance {
+  CORE
+  RECOMMENDED
+  OPTIONAL
+}
+
+enum SkillProficiency {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum DifficultyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum RoadmapStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ActivityType {
+  RESOURCE
+  EXTERNAL_TASK
+  MILESTONE_CHECK
+}
+
+enum ResourceType {
+  ARTICLE
+  VIDEO
+  COURSE
+  DOCUMENTATION
+  BOOK
+  REPOSITORY
+  PROJECT
+  TOOL
+  OTHER
+}
+
+enum ResourceCost {
+  FREE
+  FREEMIUM
+  PAID
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  BROKEN
+  DEPRECATED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  DROPPED
+}
+
+enum ResourceReportReason {
+  BROKEN_LINK
+  OUTDATED
+  INACCURATE
+  DUPLICATE
+  PAYWALLED
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+// ============================================================================
+// Identity & Auth
+// ============================================================================
+
+model User {
+  id                  String     @id @default(uuid()) @db.Uuid
+  // Lowercase invariant enforced in service layer + DB CHECK constraint in migration SQL.
+  email               String     @unique
+  passwordHash        String     @map("password_hash")
+  fullName            String     @map("full_name")
+  status              UserStatus @default(ACTIVE)
+  emailVerifiedAt     DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  deletionRequestedAt DateTime?  @map("deletion_requested_at") @db.Timestamptz(3)
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roles               UserRole[]         @relation("UserRoles")
+  grantedRoles        UserRole[]         @relation("GrantedRoles")
+  sessions            Session[]
+  authTokens          AuthToken[]
+  studentProfile      StudentProfile?
+  createdRoadmaps     Roadmap[]          @relation("RoadmapCreator")
+  createdVersions     RoadmapVersion[]   @relation("RoadmapVersionCreator")
+  createdResources    LearningResource[] @relation("ResourceCreator")
+  verifiedResources   LearningResource[] @relation("ResourceVerifier")
+  enrollments         Enrollment[]
+  bookmarks           Bookmark[]
+  submittedReports    ResourceReport[]   @relation("ReportAuthor")
+  reviewedReports     ResourceReport[]   @relation("ReportReviewer")
+
+  @@index([status])
+  @@index([emailVerifiedAt])
+  @@index([deletionRequestedAt])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model UserRole {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  role        Role
+  grantedById String?  @map("granted_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User  @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("GrantedRoles", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, role])
+  @@index([userId])
+  @@index([role])
+  @@index([grantedById])
+  @@map("user_roles")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  // Store only SHA-256/HMAC hash of the opaque session token.
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ipAddress String?   @map("ip_address")
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([revokedAt])
+  @@map("sessions")
+}
+
+model AuthToken {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  type      AuthTokenType
+  // Single-use token stored as hash only.
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?     @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type, expiresAt])
+  @@index([usedAt])
+  @@map("auth_tokens")
+}
+
+// ============================================================================
+// Profiles & Catalog
+// ============================================================================
+
+model University {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String
+  country    String
+  city       String?
+  websiteUrl String?  @map("website_url")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  students StudentProfile[]
+
+  @@unique([name, country])
+  @@index([country])
+  @@index([isActive])
+  @@map("universities")
+}
+
+model StudentProfile {
+  id                    String         @id @default(uuid()) @db.Uuid
+  userId                String         @unique @map("user_id") @db.Uuid
+  universityId          String?        @map("university_id") @db.Uuid
+  major                 String?
+  academicLevel         AcademicLevel? @map("academic_level")
+  graduationYear        Int?           @map("graduation_year")
+  bio                   String?
+  weeklyHoursGoal       Int?           @map("weekly_hours_goal")
+  preferredLanguage     String         @default("en") @map("preferred_language")
+  onboardingCompletedAt DateTime?      @map("onboarding_completed_at") @db.Timestamptz(3)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  university University?       @relation(fields: [universityId], references: [id], onDelete: SetNull)
+  skills     StudentSkill[]
+  interests  StudentInterest[]
+
+  @@index([universityId])
+  @@index([academicLevel])
+  @@index([graduationYear])
+  @@map("student_profiles")
+}
+
+model TechnologyField {
+  id          String        @id @default(uuid()) @db.Uuid
+  // Self-referencing one-level subfield hierarchy; enforced via DB CHECK + trigger in migration SQL.
+  parentId    String?       @map("parent_id") @db.Uuid
+  slug        String        @unique
+  name        String
+  description String?
+  status      CatalogStatus @default(DRAFT)
+  sortOrder   Int           @default(0) @map("sort_order")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent           TechnologyField?  @relation("FieldHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  subfields        TechnologyField[] @relation("FieldHierarchy")
+  fieldSkills      FieldSkill[]
+  careerRoleFields CareerRoleField[]
+  studentInterests StudentInterest[]
+  resourceFields   ResourceField[]
+  roadmaps         Roadmap[]
+
+  @@index([parentId])
+  @@index([status])
+  @@index([parentId, sortOrder])
+  @@map("technology_fields")
+}
+
+model CareerRole {
+  id          String        @id @default(uuid()) @db.Uuid
+  slug        String        @unique
+  title       String
+  description String?
+  demandLevel DemandLevel?  @map("demand_level")
+  status      CatalogStatus @default(DRAFT)
+  sortOrder   Int           @default(0) @map("sort_order")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  fields   CareerRoleField[]
+  skills   CareerRoleSkill[]
+  roadmaps Roadmap[]
+
+  @@index([status])
+  @@index([demandLevel])
+  @@index([sortOrder])
+  @@map("career_roles")
+}
+
+model Skill {
+  id          String        @id @default(uuid()) @db.Uuid
+  slug        String        @unique
+  name        String
+  category    String?
+  description String?
+  status      CatalogStatus @default(PUBLISHED)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  fieldSkills      FieldSkill[]
+  careerRoleSkills CareerRoleSkill[]
+  studentSkills    StudentSkill[]
+  stageSkills      StageSkill[]
+  resourceSkills   ResourceSkill[]
+
+  @@index([category])
+  @@index([status])
+  @@map("skills")
+}
+
+// ============================================================================
+// Catalog & Profile Join Tables
+// ============================================================================
+
+model FieldSkill {
+  fieldId    String          @map("field_id") @db.Uuid
+  skillId    String          @map("skill_id") @db.Uuid
+  importance SkillImportance @default(CORE)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  field TechnologyField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  skill Skill           @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([fieldId, skillId])
+  @@index([skillId])
+  @@map("field_skills")
+}
+
+model CareerRoleField {
+  careerRoleId String   @map("career_role_id") @db.Uuid
+  fieldId      String   @map("field_id") @db.Uuid
+  isPrimary    Boolean  @default(false) @map("is_primary")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  careerRole CareerRole      @relation(fields: [careerRoleId], references: [id], onDelete: Cascade)
+  field      TechnologyField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@id([careerRoleId, fieldId])
+  @@index([fieldId])
+  @@map("career_role_fields")
+}
+
+model CareerRoleSkill {
+  careerRoleId String          @map("career_role_id") @db.Uuid
+  skillId      String          @map("skill_id") @db.Uuid
+  importance   SkillImportance @default(CORE)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  careerRole CareerRole @relation(fields: [careerRoleId], references: [id], onDelete: Cascade)
+  skill      Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([careerRoleId, skillId])
+  @@index([skillId])
+  @@map("career_role_skills")
+}
+
+model StudentSkill {
+  studentProfileId String           @map("student_profile_id") @db.Uuid
+  skillId          String           @map("skill_id") @db.Uuid
+  proficiency      SkillProficiency @default(BEGINNER)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  skill          Skill          @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([studentProfileId, skillId])
+  @@index([skillId])
+  @@index([proficiency])
+  @@map("student_skills")
+}
+
+model StudentInterest {
+  studentProfileId String   @map("student_profile_id") @db.Uuid
+  fieldId          String   @map("field_id") @db.Uuid
+  priority         Int      @default(0)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  studentProfile StudentProfile  @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  field          TechnologyField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@id([studentProfileId, fieldId])
+  @@index([fieldId])
+  @@map("student_interests")
+}
+
+model StageSkill {
+  stageId   String   @map("stage_id") @db.Uuid
+  skillId   String   @map("skill_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  stage Stage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([stageId, skillId])
+  @@index([skillId])
+  @@map("stage_skills")
+}
+
+model ResourceSkill {
+  resourceId String   @map("resource_id") @db.Uuid
+  skillId    String   @map("skill_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  resource LearningResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  skill    Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, skillId])
+  @@index([skillId])
+  @@map("resource_skills")
+}
+
+model ResourceField {
+  resourceId String   @map("resource_id") @db.Uuid
+  fieldId    String   @map("field_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  resource LearningResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  field    TechnologyField  @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, fieldId])
+  @@index([fieldId])
+  @@map("resource_fields")
+}
+
+// ============================================================================
+// Roadmaps, Resources & Progress
+// ============================================================================
+
+model Roadmap {
+  id             String          @id @default(uuid()) @db.Uuid
+  slug           String          @unique
+  title          String
+  description    String?
+  fieldId        String?         @map("field_id") @db.Uuid
+  careerRoleId   String?         @map("career_role_id") @db.Uuid
+  difficulty     DifficultyLevel @default(BEGINNER)
+  estimatedHours Int?            @map("estimated_hours")
+  status         RoadmapStatus   @default(DRAFT)
+  createdById    String?         @map("created_by_id") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  field       TechnologyField? @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+  careerRole  CareerRole?      @relation(fields: [careerRoleId], references: [id], onDelete: SetNull)
+  createdBy   User?            @relation("RoadmapCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  versions    RoadmapVersion[]
+  enrollments Enrollment[]
+
+  @@index([fieldId])
+  @@index([careerRoleId])
+  @@index([difficulty])
+  @@index([status])
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("roadmaps")
+}
+
+model RoadmapVersion {
+  id            String        @id @default(uuid()) @db.Uuid
+  roadmapId     String        @map("roadmap_id") @db.Uuid
+  versionNumber Int           @map("version_number")
+  // Partial unique index in migration SQL ensures at most one PUBLISHED version per roadmap.
+  status        RoadmapStatus @default(DRAFT)
+  changelog     String?
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(3)
+  createdById   String?       @map("created_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roadmap     Roadmap      @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  createdBy   User?        @relation("RoadmapVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  stages      Stage[]
+  enrollments Enrollment[]
+
+  @@unique([roadmapId, versionNumber])
+  @@index([roadmapId])
+  @@index([status])
+  @@index([publishedAt])
+  @@index([createdById])
+  @@map("roadmap_versions")
+}
+
+model Stage {
+  id               String   @id @default(uuid()) @db.Uuid
+  roadmapVersionId String   @map("roadmap_version_id") @db.Uuid
+  // Stable key across versions so completions remain traceable.
+  key              String
+  position         Int
+  title            String
+  description      String?
+  estimatedHours   Int?     @map("estimated_hours")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roadmapVersion  RoadmapVersion      @relation(fields: [roadmapVersionId], references: [id], onDelete: Cascade)
+  prerequisites   StagePrerequisite[] @relation("StageHasPrerequisites")
+  requiredBy      StagePrerequisite[] @relation("StageIsPrerequisiteFor")
+  activities      StageActivity[]
+  skills          StageSkill[]
+  completions     StageCompletion[]
+
+  @@unique([roadmapVersionId, position])
+  @@unique([roadmapVersionId, key])
+  @@index([roadmapVersionId])
+  @@index([key])
+  @@map("stages")
+}
+
+model StagePrerequisite {
+  // Self-loop prevention enforced via DB CHECK; full DAG cycle prevention enforced at service layer.
+  stageId             String   @map("stage_id") @db.Uuid
+  prerequisiteStageId String   @map("prerequisite_stage_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  stage             Stage @relation("StageHasPrerequisites", fields: [stageId], references: [id], onDelete: Cascade)
+  prerequisiteStage Stage @relation("StageIsPrerequisiteFor", fields: [prerequisiteStageId], references: [id], onDelete: Cascade)
+
+  @@id([stageId, prerequisiteStageId])
+  @@index([prerequisiteStageId])
+  @@map("stage_prerequisites")
+}
+
+model LearningResource {
+  id                 String             @id @default(uuid()) @db.Uuid
+  title              String
+  url                String
+  normalizedUrl      String             @unique @map("normalized_url")
+  description        String?
+  provider           String?
+  type               ResourceType
+  difficulty         DifficultyLevel    @default(BEGINNER)
+  costType           ResourceCost       @default(FREE) @map("cost_type")
+  estimatedMinutes   Int?               @map("estimated_minutes")
+  language           String             @default("en")
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  verifiedAt         DateTime?          @map("verified_at") @db.Timestamptz(3)
+  verifiedById       String?            @map("verified_by_id") @db.Uuid
+  lastCheckedAt      DateTime?          @map("last_checked_at") @db.Timestamptz(3)
+  status             CatalogStatus      @default(PUBLISHED)
+  createdById        String?            @map("created_by_id") @db.Uuid
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy  User?             @relation("ResourceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  verifiedBy User?             @relation("ResourceVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  activities StageActivity[]
+  skills     ResourceSkill[]
+  fields     ResourceField[]
+  bookmarks  Bookmark[]
+  reports    ResourceReport[]
+
+  @@index([type])
+  @@index([difficulty])
+  @@index([costType])
+  @@index([verificationStatus])
+  @@index([status])
+  @@index([verifiedAt])
+  @@index([verifiedById])
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("learning_resources")
+}
+
+model StageActivity {
+  id               String       @id @default(uuid()) @db.Uuid
+  stageId          String       @map("stage_id") @db.Uuid
+  // Stable key (convention: "<stageKey>.<activitySlug>") used by ActivityCompletion.
+  key              String
+  position         Int
+  title            String
+  description      String?
+  type             ActivityType
+  isRequired       Boolean      @default(true) @map("is_required")
+  estimatedMinutes Int?         @map("estimated_minutes")
+  // Target matching type enforced via DB CHECK constraint in migration SQL.
+  resourceId       String?      @map("resource_id") @db.Uuid
+  externalUrl      String?      @map("external_url")
+  instructions     String?
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  stage       Stage                @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  resource    LearningResource?    @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  completions ActivityCompletion[]
+
+  @@unique([stageId, key])
+  @@unique([stageId, position])
+  @@index([stageId])
+  @@index([type])
+  @@index([resourceId])
+  @@index([isRequired])
+  @@map("stage_activities")
+}
+
+model Enrollment {
+  id               String           @id @default(uuid()) @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  roadmapId        String           @map("roadmap_id") @db.Uuid
+  // Pinned to the RoadmapVersion the student enrolled in.
+  roadmapVersionId String           @map("roadmap_version_id") @db.Uuid
+  status           EnrollmentStatus @default(ACTIVE)
+  enrolledAt       DateTime         @default(now()) @map("enrolled_at") @db.Timestamptz(3)
+  completedAt      DateTime?        @map("completed_at") @db.Timestamptz(3)
+  lastActivityAt   DateTime?        @map("last_activity_at") @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmap             Roadmap              @relation(fields: [roadmapId], references: [id], onDelete: Restrict)
+  roadmapVersion      RoadmapVersion       @relation(fields: [roadmapVersionId], references: [id], onDelete: Restrict)
+  activityCompletions ActivityCompletion[]
+  stageCompletions    StageCompletion[]
+
+  @@unique([userId, roadmapId])
+  @@index([userId])
+  @@index([roadmapId])
+  @@index([roadmapVersionId])
+  @@index([status])
+  @@index([userId, status])
+  @@index([lastActivityAt])
+  @@map("enrollments")
+}
+
+model ActivityCompletion {
+  id              String   @id @default(uuid()) @db.Uuid
+  enrollmentId    String   @map("enrollment_id") @db.Uuid
+  stageKey        String   @map("stage_key")
+  activityKey     String   @map("activity_key")
+  stageActivityId String?  @map("stage_activity_id") @db.Uuid
+  completedAt     DateTime @default(now()) @map("completed_at") @db.Timestamptz(3)
+  notes           String?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  enrollment    Enrollment     @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  stageActivity StageActivity? @relation(fields: [stageActivityId], references: [id], onDelete: SetNull)
+
+  @@unique([enrollmentId, activityKey])
+  @@index([enrollmentId])
+  @@index([stageKey])
+  @@index([stageActivityId])
+  @@index([completedAt])
+  @@map("activity_completions")
+}
+
+model StageCompletion {
+  id           String   @id @default(uuid()) @db.Uuid
+  enrollmentId String   @map("enrollment_id") @db.Uuid
+  stageKey     String   @map("stage_key")
+  stageId      String?  @map("stage_id") @db.Uuid
+  completedAt  DateTime @default(now()) @map("completed_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  stage      Stage?     @relation(fields: [stageId], references: [id], onDelete: SetNull)
+
+  @@unique([enrollmentId, stageKey])
+  @@index([enrollmentId])
+  @@index([stageId])
+  @@index([completedAt])
+  @@map("stage_completions")
+}
+
+model Bookmark {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  resourceId String   @map("resource_id") @db.Uuid
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource LearningResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId])
+  @@index([userId])
+  @@index([resourceId])
+  @@index([createdAt])
+  @@map("bookmarks")
+}
+
+model ResourceReport {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String               @map("user_id") @db.Uuid
+  resourceId     String               @map("resource_id") @db.Uuid
+  reason         ResourceReportReason
+  details        String?
+  // Partial unique index in migration SQL enforces at most one OPEN report per (user_id, resource_id).
+  status         ReportStatus         @default(OPEN)
+  reviewedById   String?              @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?            @map("reviewed_at") @db.Timestamptz(3)
+  resolutionNote String?              @map("resolution_note")
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User             @relation("ReportAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  resource   LearningResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  reviewedBy User?            @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([resourceId])
+  @@index([status])
+  @@index([reason])
+  @@index([reviewedById])
+  @@index([createdAt])
+  @@map("resource_reports")
+}
