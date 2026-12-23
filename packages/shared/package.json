@@ -2,24 +2,24 @@
   "name": "@pathly/shared",
   "version": "0.0.0",
   "private": true,
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
     ".": {
       "types": "./src/index.ts",
-      "default": "./src/index.ts"
+      "default": "./dist/index.js"
     },
     "./enums": {
       "types": "./src/enums.ts",
-      "default": "./src/enums.ts"
+      "default": "./dist/enums.js"
     },
     "./api": {
       "types": "./src/api.ts",
-      "default": "./src/api.ts"
+      "default": "./dist/api.js"
     },
     "./progress": {
       "types": "./src/progress.ts",
-      "default": "./src/progress.ts"
+      "default": "./dist/progress.js"
     }
   },
   "scripts": {
