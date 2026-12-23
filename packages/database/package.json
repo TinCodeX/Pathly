@@ -14,13 +14,15 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0"
   },
   "devDependencies": {
     "@pathly/config": "workspace:*",
+    "@types/node": "^22.15.0",
     "prisma": "^6.0.0",
     "ts-node": "^10.9.2",
     "typescript": "~5.8.3"

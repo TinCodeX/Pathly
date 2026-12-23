@@ -1,5 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { SESSION_COOKIE_DEFAULT_NAME } from '@pathly/shared';
+
+export type CookieSameSite = 'lax' | 'strict' | 'none';
 
 export interface ApiEnv {
   nodeEnv: string;
@@ -7,6 +10,11 @@ export interface ApiEnv {
   databaseUrl: string;
   redisUrl: string;
   sessionCookieName: string;
+  sessionCookieSecure: boolean;
+  sessionCookieSameSite: CookieSameSite;
+  sessionTtlMs: number;
+  emailVerificationTtlMs: number;
+  passwordResetTtlMs: number;
   webOrigin: string;
 }
 
@@ -50,18 +58,49 @@ export function loadRootEnv(): void {
   }
 }
 
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const parsed = Number.parseInt(raw ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseBoolean(raw: string | undefined, fallback: boolean): boolean {
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1') return true;
+  if (normalized === 'false' || normalized === '0') return false;
+  return fallback;
+}
+
+function parseSameSite(raw: string | undefined): CookieSameSite {
+  const normalized = raw?.trim().toLowerCase();
+  if (normalized === 'strict' || normalized === 'none' || normalized === 'lax') {
+    return normalized;
+  }
+  return 'lax';
+}
+
 export function getApiEnv(): ApiEnv {
   loadRootEnv();
-  const parsedPort = Number.parseInt(process.env.API_PORT ?? '4000', 10);
-  const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 4000;
+  const nodeEnv = process.env.NODE_ENV ?? 'development';
+  const port = parsePositiveInt(process.env.API_PORT, 4000);
   const webPort = process.env.WEB_PORT ?? '3000';
+  const sessionTtlHours = parsePositiveInt(process.env.SESSION_TTL_HOURS, 24 * 7);
+  const emailVerificationTtlHours = parsePositiveInt(process.env.EMAIL_VERIFY_TTL_HOURS, 24);
+  const passwordResetTtlMinutes = parsePositiveInt(process.env.PASSWORD_RESET_TTL_MINUTES, 30);
 
   return {
-    nodeEnv: process.env.NODE_ENV ?? 'development',
+    nodeEnv,
     port,
     databaseUrl: process.env.DATABASE_URL ?? '',
     redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
-    sessionCookieName: process.env.SESSION_COOKIE_NAME ?? 'pathly_session',
+    sessionCookieName: process.env.SESSION_COOKIE_NAME?.trim() || SESSION_COOKIE_DEFAULT_NAME,
+    sessionCookieSecure: parseBoolean(process.env.SESSION_COOKIE_SECURE, nodeEnv === 'production'),
+    sessionCookieSameSite: parseSameSite(process.env.SESSION_COOKIE_SAME_SITE),
+    sessionTtlMs: sessionTtlHours * 60 * 60 * 1000,
+    emailVerificationTtlMs: emailVerificationTtlHours * 60 * 60 * 1000,
+    passwordResetTtlMs: passwordResetTtlMinutes * 60 * 1000,
     webOrigin: process.env.WEB_ORIGIN ?? `http://localhost:${webPort}`,
   };
 }

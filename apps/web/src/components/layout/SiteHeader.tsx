@@ -24,10 +24,10 @@ export function SiteHeader() {
         </nav>
 
         <div className="header-actions">
-          <Link href="#get-started" className="btn btn--secondary btn--sm">
+          <Link href="/login" className="btn btn--secondary btn--sm">
             Sign in
           </Link>
-          <Link href="#get-started" className="btn btn--primary btn--sm">
+          <Link href="/register" className="btn btn--primary btn--sm">
             Sign up
           </Link>
         </div>

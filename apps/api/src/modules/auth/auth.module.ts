@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
+import { AuthQueueService } from './auth-queue.service';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
 
-// R1 placeholder: session-based auth, email verification, and password reset (M1).
-@Module({})
-export class AuthModule {}
+@Module({
+  controllers: [AuthController],
+  providers: [AuthService, AuthQueueService],
+  exports: [AuthService, AuthQueueService],
+})
+export class AuthModule { }
