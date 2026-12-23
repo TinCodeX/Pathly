@@ -3,18 +3,22 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "echo worker dev",
-    "build": "echo worker build",
+    "dev": "tsc -p tsconfig.build.json && node --watch dist/main.js",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
     "lint": "echo lint ok",
     "typecheck": "tsc --noEmit",
     "test": "echo test ok"
   },
   "dependencies": {
     "@pathly/database": "workspace:*",
-    "@pathly/shared": "workspace:*"
+    "@pathly/shared": "workspace:*",
+    "bullmq": "^5.34.0",
+    "ioredis": "^5.4.2"
   },
   "devDependencies": {
     "@pathly/config": "workspace:*",
+    "@types/node": "^22.15.0",
     "typescript": "~5.8.3"
   }
 }
