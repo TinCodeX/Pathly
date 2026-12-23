@@ -8,5 +8,12 @@
     "lint": "echo lint ok",
     "typecheck": "tsc --noEmit",
     "test": "echo test ok"
+  },
+  "dependencies": {
+    "@pathly/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@pathly/config": "workspace:*",
+    "typescript": "~5.8.3"
   }
 }
