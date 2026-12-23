@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { BookmarksController, ResourcesController } from './resources.controller';
+import { ResourcesService } from './resources.service';
 
-// R1 placeholder: learning resources, verification status, bookmarks, and reports.
-@Module({})
+@Module({
+  controllers: [ResourcesController, BookmarksController],
+  providers: [ResourcesService],
+  exports: [ResourcesService],
+})
 export class ResourcesModule {}

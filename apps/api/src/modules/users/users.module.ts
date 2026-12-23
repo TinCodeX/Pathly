@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
+import { ProfilesModule } from '../profiles/profiles.module';
+import { UsersController } from './users.controller';
 
-// R1 placeholder: account management, roles, and deletion workflow (M1).
-@Module({})
+@Module({
+  imports: [ProfilesModule],
+  controllers: [UsersController],
+})
 export class UsersModule {}

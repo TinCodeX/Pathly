@@ -1,9 +1,9 @@
 import Link from 'next/link';
 
 const NAV_ITEMS = [
-  { label: 'Explore', href: '#featured-fields' },
-  { label: 'Roadmaps', href: '#featured-roadmaps' },
-  { label: 'Resources', href: '#how-it-works' },
+  { label: 'Explore', href: '/explore' },
+  { label: 'Roadmaps', href: '/roadmaps' },
+  { label: 'Resources', href: '/resources' },
 ] as const;
 
 export function SiteHeader() {

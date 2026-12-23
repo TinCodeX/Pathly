@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
+import { ProfilesService } from './profiles.service';
 
-// R1 placeholder: student profile, university, skills, and interests.
-@Module({})
+@Module({
+  providers: [ProfilesService],
+  exports: [ProfilesService],
+})
 export class ProfilesModule {}

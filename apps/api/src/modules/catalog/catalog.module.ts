@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { CatalogController } from './catalog.controller';
+import { CatalogService } from './catalog.service';
 
-// R1 placeholder: technology fields, subfields, career roles, skills, and universities.
-@Module({})
+@Module({
+  controllers: [CatalogController],
+  providers: [CatalogService],
+  exports: [CatalogService],
+})
 export class CatalogModule {}

@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { RoadmapsController } from './roadmaps.controller';
+import { RoadmapsService } from './roadmaps.service';
 
-// R1 placeholder: roadmaps, versions, stages, prerequisites, and activities.
-@Module({})
+@Module({
+  controllers: [RoadmapsController],
+  providers: [RoadmapsService],
+  exports: [RoadmapsService],
+})
 export class RoadmapsModule {}
