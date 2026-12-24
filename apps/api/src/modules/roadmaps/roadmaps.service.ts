@@ -13,6 +13,7 @@ import {
 import { ERROR_CODES, type ActivityType } from '@pathly/shared';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-request';
 import { PrismaService } from '../../common/database/prisma.service';
+import { AuditService } from '../admin-audit/audit.service';
 import {
   assertUuid,
   buildPaginatedResponse,
@@ -95,7 +96,10 @@ function detectGraphCycle(edges: readonly { stageId: string; prerequisiteStageId
 
 @Injectable()
 export class RoadmapsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) { }
 
   // ==========================================================================
   // Public / Editor Read Endpoints
@@ -443,10 +447,10 @@ export class RoadmapsService {
     }
   }
 
-  async updateRoadmap(id: string, dto: UpdateRoadmapDto) {
+  async updateRoadmap(id: string, dto: UpdateRoadmapDto, actor?: AuthenticatedUser) {
     assertUuid(id, 'Roadmap ID');
     try {
-      return await this.prisma.roadmap.update({
+      const updated = await this.prisma.roadmap.update({
         where: { id },
         data: {
           ...(dto.slug !== undefined ? { slug: dto.slug } : {}),
@@ -461,6 +465,16 @@ export class RoadmapsService {
           ...(dto.status !== undefined ? { status: dto.status as PrismaRoadmapStatus } : {}),
         },
       });
+      if (dto.status === 'ARCHIVED') {
+        await this.audit.record({
+          actor: actor ? { id: actor.id, email: actor.email } : null,
+          action: 'ROADMAP_ARCHIVED',
+          entityType: 'Roadmap',
+          entityId: updated.id,
+          metadata: { slug: updated.slug },
+        });
+      }
+      return updated;
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
         throw new ConflictException({
@@ -857,7 +871,7 @@ export class RoadmapsService {
     return { message: 'Activity deleted.' };
   }
 
-  async publishVersion(versionId: string) {
+  async publishVersion(versionId: string, actor?: AuthenticatedUser) {
     assertUuid(versionId, 'Version ID');
     const version = await this.prisma.roadmapVersion.findUnique({
       where: { id: versionId },
@@ -913,15 +927,24 @@ export class RoadmapsService {
     const now = new Date();
     try {
       const published = await this.prisma.$transaction(async (tx) => {
-        // Archive the currently published version first so the partial unique index stays satisfied.
-        await tx.roadmapVersion.updateMany({
+        const previouslyPublished = await tx.roadmapVersion.findMany({
           where: {
             roadmapId: version.roadmapId,
             status: 'PUBLISHED',
             id: { not: versionId },
           },
-          data: { status: 'ARCHIVED' },
+          select: { id: true, versionNumber: true },
         });
+
+        // Archive the currently published version first so the partial unique index stays satisfied.
+        if (previouslyPublished.length > 0) {
+          await tx.roadmapVersion.updateMany({
+            where: {
+              id: { in: previouslyPublished.map((v) => v.id) },
+            },
+            data: { status: 'ARCHIVED' },
+          });
+        }
 
         const updatedVersion = await tx.roadmapVersion.update({
           where: { id: versionId },
@@ -935,6 +958,21 @@ export class RoadmapsService {
           where: { id: version.roadmapId },
           data: { status: 'PUBLISHED' },
         });
+
+        await this.audit.record(
+          {
+            actor: actor ? { id: actor.id, email: actor.email } : null,
+            action: 'ROADMAP_VERSION_PUBLISHED',
+            entityType: 'RoadmapVersion',
+            entityId: updatedVersion.id,
+            metadata: {
+              roadmapId: version.roadmapId,
+              versionNumber: updatedVersion.versionNumber,
+              archivedVersionIds: previouslyPublished.map((v) => v.id),
+            },
+          },
+          tx,
+        );
 
         return updatedVersion;
       });

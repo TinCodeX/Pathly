@@ -638,6 +638,32 @@ button:focus-visible {
   background-color: var(--primary-soft);
 }
 
+.audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.audit-table th,
+.audit-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.audit-table th {
+  font-weight: 600;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.audit-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
 @media (min-width: 640px) {
   .container {
     padding-inline: 24px;

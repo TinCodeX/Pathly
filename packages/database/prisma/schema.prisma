@@ -738,3 +738,26 @@ model ResourceReport {
   @@index([createdAt])
   @@map("resource_reports")
 }
+
+// ============================================================================
+// Admin Audit (append-only; enforced by PostgreSQL trigger)
+// ============================================================================
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  // Plain UUID snapshot without cascading FK so audit rows remain immutable even if a user is deleted.
+  actorId    String?  @map("actor_id") @db.Uuid
+  actorEmail String?  @map("actor_email")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([actorId])
+  @@index([action])
+  @@index([entityType])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

@@ -12,6 +12,7 @@ import {
 import { ERROR_CODES } from '@pathly/shared';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-request';
 import { PrismaService } from '../../common/database/prisma.service';
+import { AuditService } from '../admin-audit/audit.service';
 import {
   assertUuid,
   buildPaginatedResponse,
@@ -65,7 +66,10 @@ function handleCatalogWriteError(error: unknown, entityLabel: string): never {
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async listFields(query: CatalogQueryDto, user?: AuthenticatedUser) {
     const limit = resolveLimit(query.limit);
@@ -134,9 +138,9 @@ export class CatalogService {
     return buildPaginatedResponse(mapped, limit);
   }
 
-  async createField(dto: CreateFieldDto) {
+  async createField(dto: CreateFieldDto, actor?: AuthenticatedUser) {
     try {
-      return await this.prisma.technologyField.create({
+      const created = await this.prisma.technologyField.create({
         data: {
           slug: dto.slug,
           name: dto.name,
@@ -146,15 +150,23 @@ export class CatalogService {
           sortOrder: dto.sortOrder ?? 0,
         },
       });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_FIELD_CREATED',
+        entityType: 'TechnologyField',
+        entityId: created.id,
+        metadata: { slug: created.slug, status: created.status },
+      });
+      return created;
     } catch (error) {
       handleCatalogWriteError(error, 'Technology field');
     }
   }
 
-  async updateField(id: string, dto: UpdateFieldDto) {
+  async updateField(id: string, dto: UpdateFieldDto, actor?: AuthenticatedUser) {
     assertUuid(id, 'Field ID');
     try {
-      return await this.prisma.technologyField.update({
+      const updated = await this.prisma.technologyField.update({
         where: { id },
         data: {
           ...(dto.slug !== undefined ? { slug: dto.slug } : {}),
@@ -165,15 +177,30 @@ export class CatalogService {
           ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
         },
       });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_FIELD_UPDATED',
+        entityType: 'TechnologyField',
+        entityId: updated.id,
+        metadata: { slug: updated.slug, status: updated.status },
+      });
+      return updated;
     } catch (error) {
       handleCatalogWriteError(error, 'Technology field');
     }
   }
 
-  async deleteField(id: string) {
+  async deleteField(id: string, actor?: AuthenticatedUser) {
     assertUuid(id, 'Field ID');
     try {
-      await this.prisma.technologyField.delete({ where: { id } });
+      const deleted = await this.prisma.technologyField.delete({ where: { id } });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_FIELD_DELETED',
+        entityType: 'TechnologyField',
+        entityId: deleted.id,
+        metadata: { slug: deleted.slug },
+      });
       return { message: 'Technology field deleted.' };
     } catch (error) {
       handleCatalogWriteError(error, 'Technology field');
@@ -245,9 +272,9 @@ export class CatalogService {
     return buildPaginatedResponse(mapped, limit);
   }
 
-  async createRole(dto: CreateRoleDto) {
+  async createRole(dto: CreateRoleDto, actor?: AuthenticatedUser) {
     try {
-      return await this.prisma.careerRole.create({
+      const created = await this.prisma.careerRole.create({
         data: {
           slug: dto.slug,
           title: dto.title,
@@ -257,15 +284,23 @@ export class CatalogService {
           sortOrder: dto.sortOrder ?? 0,
         },
       });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_ROLE_CREATED',
+        entityType: 'CareerRole',
+        entityId: created.id,
+        metadata: { slug: created.slug, status: created.status },
+      });
+      return created;
     } catch (error) {
       handleCatalogWriteError(error, 'Career role');
     }
   }
 
-  async updateRole(id: string, dto: UpdateRoleDto) {
+  async updateRole(id: string, dto: UpdateRoleDto, actor?: AuthenticatedUser) {
     assertUuid(id, 'Role ID');
     try {
-      return await this.prisma.careerRole.update({
+      const updated = await this.prisma.careerRole.update({
         where: { id },
         data: {
           ...(dto.slug !== undefined ? { slug: dto.slug } : {}),
@@ -278,15 +313,30 @@ export class CatalogService {
           ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
         },
       });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_ROLE_UPDATED',
+        entityType: 'CareerRole',
+        entityId: updated.id,
+        metadata: { slug: updated.slug, status: updated.status },
+      });
+      return updated;
     } catch (error) {
       handleCatalogWriteError(error, 'Career role');
     }
   }
 
-  async deleteRole(id: string) {
+  async deleteRole(id: string, actor?: AuthenticatedUser) {
     assertUuid(id, 'Role ID');
     try {
-      await this.prisma.careerRole.delete({ where: { id } });
+      const deleted = await this.prisma.careerRole.delete({ where: { id } });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_ROLE_DELETED',
+        entityType: 'CareerRole',
+        entityId: deleted.id,
+        metadata: { slug: deleted.slug },
+      });
       return { message: 'Career role deleted.' };
     } catch (error) {
       handleCatalogWriteError(error, 'Career role');
@@ -329,9 +379,9 @@ export class CatalogService {
     return buildPaginatedResponse(rows, limit);
   }
 
-  async createSkill(dto: CreateSkillDto) {
+  async createSkill(dto: CreateSkillDto, actor?: AuthenticatedUser) {
     try {
-      return await this.prisma.skill.create({
+      const created = await this.prisma.skill.create({
         data: {
           slug: dto.slug,
           name: dto.name,
@@ -340,15 +390,23 @@ export class CatalogService {
           status: (dto.status ?? 'PUBLISHED') as PrismaCatalogStatus,
         },
       });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_SKILL_CREATED',
+        entityType: 'Skill',
+        entityId: created.id,
+        metadata: { slug: created.slug, status: created.status },
+      });
+      return created;
     } catch (error) {
       handleCatalogWriteError(error, 'Skill');
     }
   }
 
-  async updateSkill(id: string, dto: UpdateSkillDto) {
+  async updateSkill(id: string, dto: UpdateSkillDto, actor?: AuthenticatedUser) {
     assertUuid(id, 'Skill ID');
     try {
-      return await this.prisma.skill.update({
+      const updated = await this.prisma.skill.update({
         where: { id },
         data: {
           ...(dto.slug !== undefined ? { slug: dto.slug } : {}),
@@ -358,15 +416,30 @@ export class CatalogService {
           ...(dto.status !== undefined ? { status: dto.status as PrismaCatalogStatus } : {}),
         },
       });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_SKILL_UPDATED',
+        entityType: 'Skill',
+        entityId: updated.id,
+        metadata: { slug: updated.slug, status: updated.status },
+      });
+      return updated;
     } catch (error) {
       handleCatalogWriteError(error, 'Skill');
     }
   }
 
-  async deleteSkill(id: string) {
+  async deleteSkill(id: string, actor?: AuthenticatedUser) {
     assertUuid(id, 'Skill ID');
     try {
-      await this.prisma.skill.delete({ where: { id } });
+      const deleted = await this.prisma.skill.delete({ where: { id } });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_SKILL_DELETED',
+        entityType: 'Skill',
+        entityId: deleted.id,
+        metadata: { slug: deleted.slug },
+      });
       return { message: 'Skill deleted.' };
     } catch (error) {
       handleCatalogWriteError(error, 'Skill');
@@ -410,9 +483,9 @@ export class CatalogService {
     return buildPaginatedResponse(rows, limit);
   }
 
-  async createUniversity(dto: CreateUniversityDto) {
+  async createUniversity(dto: CreateUniversityDto, actor?: AuthenticatedUser) {
     try {
-      return await this.prisma.university.create({
+      const created = await this.prisma.university.create({
         data: {
           name: dto.name,
           country: dto.country,
@@ -421,15 +494,23 @@ export class CatalogService {
           isActive: dto.isActive ?? true,
         },
       });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_UNIVERSITY_CREATED',
+        entityType: 'University',
+        entityId: created.id,
+        metadata: { name: created.name, country: created.country },
+      });
+      return created;
     } catch (error) {
       handleCatalogWriteError(error, 'University');
     }
   }
 
-  async updateUniversity(id: string, dto: UpdateUniversityDto) {
+  async updateUniversity(id: string, dto: UpdateUniversityDto, actor?: AuthenticatedUser) {
     assertUuid(id, 'University ID');
     try {
-      return await this.prisma.university.update({
+      const updated = await this.prisma.university.update({
         where: { id },
         data: {
           ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -439,15 +520,30 @@ export class CatalogService {
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
         },
       });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_UNIVERSITY_UPDATED',
+        entityType: 'University',
+        entityId: updated.id,
+        metadata: { name: updated.name, isActive: updated.isActive },
+      });
+      return updated;
     } catch (error) {
       handleCatalogWriteError(error, 'University');
     }
   }
 
-  async deleteUniversity(id: string) {
+  async deleteUniversity(id: string, actor?: AuthenticatedUser) {
     assertUuid(id, 'University ID');
     try {
-      await this.prisma.university.delete({ where: { id } });
+      const deleted = await this.prisma.university.delete({ where: { id } });
+      await this.audit.record({
+        actor: actor ? { id: actor.id, email: actor.email } : null,
+        action: 'CATALOG_UNIVERSITY_DELETED',
+        entityType: 'University',
+        entityId: deleted.id,
+        metadata: { name: deleted.name, country: deleted.country },
+      });
       return { message: 'University deleted.' };
     } catch (error) {
       handleCatalogWriteError(error, 'University');

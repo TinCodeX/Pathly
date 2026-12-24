@@ -1,5 +1,11 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { AdminAuditController } from './admin-audit.controller';
+import { AuditService } from './audit.service';
 
-// R1 placeholder: admin moderation, catalog publishing, and audit logging.
-@Module({})
+@Global()
+@Module({
+  controllers: [AdminAuditController],
+  providers: [AuditService],
+  exports: [AuditService],
+})
 export class AdminAuditModule {}

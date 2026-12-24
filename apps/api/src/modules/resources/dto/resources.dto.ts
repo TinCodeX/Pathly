@@ -15,6 +15,7 @@ import {
 import {
   CatalogStatus,
   DifficultyLevel,
+  ReportStatus,
   ResourceCost,
   ResourceReportReason,
   ResourceType,
@@ -28,6 +29,7 @@ const RESOURCE_COSTS = Object.values(ResourceCost);
 const RESOURCE_TYPES = Object.values(ResourceType);
 const VERIFICATION_STATUSES = Object.values(VerificationStatus);
 const REPORT_REASONS = Object.values(ResourceReportReason);
+const REPORT_STATUSES = Object.values(ReportStatus);
 
 function trimString({ value }: { value: unknown }): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -240,4 +242,29 @@ export class CreateResourceReportDto {
   @IsString()
   @MaxLength(1000)
   details?: string;
+}
+
+export class AdminReportsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: [...REPORT_STATUSES, 'ALL'], default: ReportStatus.OPEN })
+  @IsOptional()
+  @IsIn([...REPORT_STATUSES, 'ALL'])
+  status?: ReportStatus | 'ALL';
+
+  @ApiPropertyOptional({ enum: REPORT_REASONS })
+  @IsOptional()
+  @IsIn(REPORT_REASONS)
+  reason?: ResourceReportReason;
+}
+
+export class UpdateReportDto {
+  @ApiProperty({ enum: [ReportStatus.IN_REVIEW, ReportStatus.RESOLVED, ReportStatus.DISMISSED] })
+  @IsIn([ReportStatus.IN_REVIEW, ReportStatus.RESOLVED, ReportStatus.DISMISSED])
+  status!: 'IN_REVIEW' | 'RESOLVED' | 'DISMISSED';
+
+  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(1000)
+  resolutionNote?: string | null;
 }

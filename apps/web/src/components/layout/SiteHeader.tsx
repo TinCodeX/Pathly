@@ -5,6 +5,7 @@ const NAV_ITEMS = [
   { label: 'Roadmaps', href: '/roadmaps' },
   { label: 'Resources', href: '/resources' },
   { label: 'Dashboard', href: '/dashboard' },
+  { label: 'Admin', href: '/admin' },
 ] as const;
 
 export function SiteHeader() {

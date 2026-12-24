@@ -6,11 +6,15 @@ import {
 } from '@pathly/database';
 import { ERROR_CODES } from '@pathly/shared';
 import { PrismaService } from '../../common/database/prisma.service';
+import { AuditService } from '../admin-audit/audit.service';
 import type { UpdateMeDto } from './dto/profile.dto';
 
 @Injectable()
 export class ProfilesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async getUserWithProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -220,17 +224,28 @@ export class ProfilesService {
   async requestAccountDeletion(userId: string): Promise<{ deletionRequestedAt: string }> {
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
+      const updated = await tx.user.update({
         where: { id: userId },
         data: {
           status: UserStatus.PENDING_DELETION,
           deletionRequestedAt: now,
         },
+        select: { id: true, email: true },
       });
       await tx.session.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: now },
       });
+      await this.audit.record(
+        {
+          actor: { id: updated.id, email: updated.email },
+          action: 'USER_DELETION_REQUESTED',
+          entityType: 'User',
+          entityId: updated.id,
+          metadata: { status: UserStatus.PENDING_DELETION },
+        },
+        tx,
+      );
     });
     return { deletionRequestedAt: now.toISOString() };
   }

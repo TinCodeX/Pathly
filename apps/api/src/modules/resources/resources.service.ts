@@ -17,6 +17,7 @@ import {
 import { ERROR_CODES } from '@pathly/shared';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-request';
 import { PrismaService } from '../../common/database/prisma.service';
+import { AuditService } from '../admin-audit/audit.service';
 import {
   assertUuid,
   buildPaginatedResponse,
@@ -26,10 +27,12 @@ import {
   type PaginationQueryDto,
 } from '../../common/pagination';
 import type {
+  AdminReportsQueryDto,
   CreateBookmarkDto,
   CreateResourceDto,
   CreateResourceReportDto,
   ResourcesQueryDto,
+  UpdateReportDto,
   UpdateResourceDto,
 } from './dto/resources.dto';
 
@@ -45,7 +48,10 @@ function normalizeUrl(raw: string): string {
 
 @Injectable()
 export class ResourcesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async listResources(query: ResourcesQueryDto, user?: AuthenticatedUser) {
     const limit = resolveLimit(query.limit);
@@ -454,5 +460,120 @@ export class ResourcesService {
       }
       throw error;
     }
+  }
+
+  async listAdminReports(query: AdminReportsQueryDto) {
+    const limit = resolveLimit(query.limit);
+    const statusFilter = query.status === 'ALL' ? undefined : (query.status ?? ReportStatus.OPEN);
+
+    const where: Prisma.ResourceReportWhereInput = {
+      ...(statusFilter ? { status: statusFilter as ReportStatus } : {}),
+      ...(query.reason ? { reason: query.reason as PrismaReportReason } : {}),
+    };
+
+    const rows = await this.prisma.resourceReport.findMany({
+      where,
+      take: limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        reason: true,
+        details: true,
+        status: true,
+        resolutionNote: true,
+        reviewedAt: true,
+        createdAt: true,
+        user: { select: { id: true, fullName: true, email: true } },
+        resource: {
+          select: { id: true, title: true, url: true, verificationStatus: true, status: true },
+        },
+        reviewedBy: { select: { id: true, fullName: true, email: true } },
+      },
+    });
+
+    const mapped = rows.map((row) => ({
+      ...row,
+      reviewedAt: row.reviewedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    }));
+
+    return buildPaginatedResponse(mapped, limit);
+  }
+
+  async updateAdminReport(id: string, dto: UpdateReportDto, actor: AuthenticatedUser) {
+    assertUuid(id, 'Report ID');
+    const existing = await this.prisma.resourceReport.findUnique({
+      where: { id },
+      select: { id: true, resourceId: true, status: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Resource report not found.',
+      });
+    }
+
+    if (existing.status === ReportStatus.RESOLVED || existing.status === ReportStatus.DISMISSED) {
+      throw new ConflictException({
+        code: ERROR_CODES.CONFLICT,
+        message: `Report is already ${existing.status}.`,
+      });
+    }
+
+    const now = new Date();
+    const action =
+      dto.status === 'RESOLVED'
+        ? 'REPORT_RESOLVED'
+        : dto.status === 'DISMISSED'
+          ? 'REPORT_DISMISSED'
+          : 'REPORT_IN_REVIEW';
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const report = await tx.resourceReport.update({
+        where: { id },
+        data: {
+          status: dto.status as ReportStatus,
+          resolutionNote: dto.resolutionNote ?? null,
+          reviewedById: actor.id,
+          reviewedAt: now,
+        },
+        select: {
+          id: true,
+          resourceId: true,
+          reason: true,
+          details: true,
+          status: true,
+          resolutionNote: true,
+          reviewedAt: true,
+          createdAt: true,
+        },
+      });
+
+      await this.audit.record(
+        {
+          actor: { id: actor.id, email: actor.email },
+          action,
+          entityType: 'ResourceReport',
+          entityId: report.id,
+          metadata: {
+            resourceId: report.resourceId,
+            previousStatus: existing.status,
+            nextStatus: report.status,
+            resolutionNote: report.resolutionNote,
+          },
+        },
+        tx,
+      );
+
+      return report;
+    });
+
+    return {
+      ...updated,
+      reviewedAt: updated.reviewedAt?.toISOString() ?? null,
+      createdAt: updated.createdAt.toISOString(),
+    };
   }
 }

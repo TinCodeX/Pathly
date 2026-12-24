@@ -54,8 +54,8 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Create a technology field or subfield (editor only)' })
-  createField(@Body() dto: CreateFieldDto) {
-    return this.catalogService.createField(dto);
+  createField(@Body() dto: CreateFieldDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogService.createField(dto, user);
   }
 
   @Patch('fields/:id')
@@ -63,8 +63,12 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Update a technology field (editor only)' })
-  updateField(@Param('id') id: string, @Body() dto: UpdateFieldDto) {
-    return this.catalogService.updateField(id, dto);
+  updateField(
+    @Param('id') id: string,
+    @Body() dto: UpdateFieldDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.catalogService.updateField(id, dto, user);
   }
 
   @Delete('fields/:id')
@@ -73,8 +77,8 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Delete a technology field (editor only)' })
-  deleteField(@Param('id') id: string) {
-    return this.catalogService.deleteField(id);
+  deleteField(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogService.deleteField(id, user);
   }
 
   // --------------------------------------------------------------------------
@@ -92,8 +96,8 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Create a career role (editor only)' })
-  createRole(@Body() dto: CreateRoleDto) {
-    return this.catalogService.createRole(dto);
+  createRole(@Body() dto: CreateRoleDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogService.createRole(dto, user);
   }
 
   @Patch('roles/:id')
@@ -101,8 +105,12 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Update a career role (editor only)' })
-  updateRole(@Param('id') id: string, @Body() dto: UpdateRoleDto) {
-    return this.catalogService.updateRole(id, dto);
+  updateRole(
+    @Param('id') id: string,
+    @Body() dto: UpdateRoleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.catalogService.updateRole(id, dto, user);
   }
 
   @Delete('roles/:id')
@@ -111,8 +119,8 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Delete a career role (editor only)' })
-  deleteRole(@Param('id') id: string) {
-    return this.catalogService.deleteRole(id);
+  deleteRole(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogService.deleteRole(id, user);
   }
 
   // --------------------------------------------------------------------------
@@ -130,8 +138,8 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Create a skill (editor only)' })
-  createSkill(@Body() dto: CreateSkillDto) {
-    return this.catalogService.createSkill(dto);
+  createSkill(@Body() dto: CreateSkillDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogService.createSkill(dto, user);
   }
 
   @Patch('skills/:id')
@@ -139,8 +147,12 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Update a skill (editor only)' })
-  updateSkill(@Param('id') id: string, @Body() dto: UpdateSkillDto) {
-    return this.catalogService.updateSkill(id, dto);
+  updateSkill(
+    @Param('id') id: string,
+    @Body() dto: UpdateSkillDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.catalogService.updateSkill(id, dto, user);
   }
 
   @Delete('skills/:id')
@@ -149,8 +161,8 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Delete a skill (editor only)' })
-  deleteSkill(@Param('id') id: string) {
-    return this.catalogService.deleteSkill(id);
+  deleteSkill(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogService.deleteSkill(id, user);
   }
 
   // --------------------------------------------------------------------------
@@ -168,8 +180,8 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Create a university (editor only)' })
-  createUniversity(@Body() dto: CreateUniversityDto) {
-    return this.catalogService.createUniversity(dto);
+  createUniversity(@Body() dto: CreateUniversityDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogService.createUniversity(dto, user);
   }
 
   @Patch('universities/:id')
@@ -177,8 +189,12 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Update a university (editor only)' })
-  updateUniversity(@Param('id') id: string, @Body() dto: UpdateUniversityDto) {
-    return this.catalogService.updateUniversity(id, dto);
+  updateUniversity(
+    @Param('id') id: string,
+    @Body() dto: UpdateUniversityDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.catalogService.updateUniversity(id, dto, user);
   }
 
   @Delete('universities/:id')
@@ -187,7 +203,7 @@ export class CatalogController {
   @Roles(PersistedRole.CONTENT_ADMIN, PersistedRole.SYSTEM_ADMIN)
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Delete a university (editor only)' })
-  deleteUniversity(@Param('id') id: string) {
-    return this.catalogService.deleteUniversity(id);
+  deleteUniversity(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogService.deleteUniversity(id, user);
   }
 }
