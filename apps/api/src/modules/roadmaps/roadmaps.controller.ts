@@ -8,7 +8,7 @@ import { RoadmapsService } from './roadmaps.service';
 @ApiTags('roadmaps')
 @Controller('roadmaps')
 export class RoadmapsController {
-  constructor(private readonly roadmapsService: RoadmapsService) {}
+  constructor(private readonly roadmapsService: RoadmapsService) { }
 
   @Get()
   @ApiOperation({ summary: 'List roadmaps (published for public; drafts visible to editors)' })

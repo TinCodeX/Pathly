@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui';
 import { buildApiUrl, isApiErrorResponse } from '@/lib/api';
 
@@ -132,6 +133,9 @@ export default function RoadmapsPage() {
                   <span className="chip chip--primary">{roadmap.careerRole.title}</span>
                 </div>
               ) : null}
+              <Link href={`/roadmaps/${roadmap.slug}`} className="card__link">
+                View roadmap →
+              </Link>
             </article>
           ))}
         </div>

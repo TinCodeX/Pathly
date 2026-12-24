@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { ProgressController } from './progress.controller';
+import { ProgressService } from './progress.service';
 
-// R1 placeholder: enrollments, activity completions, stage completions, and progress calculation.
-@Module({})
-export class ProgressModule {}
+@Module({
+  controllers: [ProgressController],
+  providers: [ProgressService],
+  exports: [ProgressService],
+})
+export class ProgressModule { }
